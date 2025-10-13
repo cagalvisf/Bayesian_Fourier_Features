@@ -1,9 +1,3 @@
-"""
-This document will contain different kernels and their approximation using several methods.
-We will start with the exponential squared gaussian kernel and then we will implement 
-the approxmation using fourier features, also a Hilbert space approximation and a new approximation
-we are propossing based on Gauss Hermite quadrature.
-"""
 
 import numpy as np
 from numpy.polynomial.hermite_e import hermegauss
@@ -186,6 +180,7 @@ def mu_k_Qmu(domain, alpha_q, scale_q):
     """
     a = domain[0]
     b = domain[1]
+
     return 2*alpha_q * scale_q * (scale_q * (np.exp(-0.5*(a-b)**2/scale_q**2) - 1) + np.sqrt(np.pi/2)*(a-b) * erf((a-b)/(scale_q*np.sqrt(2))))
     
 def gaussian_kernel_quadrature(Xi_1, Xi_2, alpha_q, scale_q):
@@ -331,71 +326,8 @@ def BQ_approximation(X1, X2, alpha, scale, gamma, scale_q, M, node_type="gamma")
     else:
         raise ValueError("node_type must be 'gamma', 'equidistant', 'gh', or 'gl'")
     var = mu_k_Qmu(domain, alpha_q, scale_q)
-    print("var: ", var)
-    print("weights shape: ", weights.shape)
+
     k_Qmu_vector(xi_nodes, domain, alpha_q, scale_q)
-    print("k_Qmu_vector shape: ", k_Qmu_vector(xi_nodes, domain, alpha_q, scale_q).shape)
+    
     Covar_k = var - weights@ k_Qmu_vector(xi_nodes, domain, alpha_q, scale_q)
     return K, Covar_k
-
-import numpy as np
-from scipy.special import kv, gamma
-
-def matern_kernel(X1, X2, alpha, scale, nu):
-    """ 
-    Returns the NxM Matérn kernel matrix between two sets of inputs.
-    
-    Arguments:
-    X1    -- NxD matrix
-    X2    -- MxD matrix
-    alpha -- scalar amplitude
-    scale -- lengthscale (ℓ)
-    nu    -- smoothness parameter (e.g. 0.5, 1.5, 2.5, …)
-
-    Returns:
-    K -- NxM kernel matrix
-    """
-    # pairwise Euclidean distances
-    d = np.sqrt(np.sum((X1[:, None, :] - X2[None, :, :]) ** 2, axis=-1))
-    
-    if nu == 0.5:
-        # Exponential kernel
-        K = alpha * np.exp(-d / scale)
-    elif nu == 1.5:
-        sqrt3 = np.sqrt(3)
-        K = alpha * (1 + sqrt3 * d / scale) * np.exp(-sqrt3 * d / scale)
-    elif nu == 2.5:
-        sqrt5 = np.sqrt(5)
-        K = alpha * (1 + sqrt5 * d / scale + 5 * d**2 / (3 * scale**2)) * np.exp(-sqrt5 * d / scale)
-    else:
-        # General Matérn (uses Bessel Kν)
-        d = d + 1e-12  # avoid division by zero
-        factor = np.sqrt(2 * nu) * d / scale
-        K = alpha * (2**(1-nu) / gamma(nu)) * (factor**nu) * kv(nu, factor)
-    
-    return K
-
-import numpy as np
-from scipy.special import gamma
-
-def matern_spectral_density_1d(omega, alpha, scale, nu):
-    """
-    Spectral density of the Matérn kernel in 1D.
-
-    Arguments:
-    omega -- 1D array of frequencies
-    alpha -- kernel variance amplitude
-    scale -- lengthscale (ℓ)
-    nu    -- smoothness parameter
-
-    Returns:
-    S(omega) -- spectral density evaluated at omega (same shape as omega)
-    """
-    omega = np.asarray(omega).ravel()
-    
-    coeff = alpha * (2 * np.sqrt(np.pi) * gamma(nu + 0.5) * (2*nu)**nu) \
-                  / (gamma(nu) * scale**(2*nu))
-    
-    S = coeff * ( (2*nu)/(scale**2) + omega**2 )**(-(nu + 0.5))
-    return S
-
